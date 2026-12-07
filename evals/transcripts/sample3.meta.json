@@ -1,0 +1,11 @@
+﻿{
+  "title": "Budget review",
+  "meeting_date": "2026-12-03",
+  "timezone": "Asia/Kolkata",
+  "attendees": [
+    {"name": "Priya Nair", "aliases": ["Priya"]},
+    {"name": "Anita Desai", "aliases": ["Anita"]},
+    {"name": "Rahul Sharma", "aliases": ["Rahul S.", "Rahul S", "Rahul"]},
+    {"name": "Rahul Kapoor", "aliases": ["Rahul K.", "Rahul K", "Rahul"]}
+  ]
+}

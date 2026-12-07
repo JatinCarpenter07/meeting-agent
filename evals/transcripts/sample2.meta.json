@@ -1,0 +1,11 @@
+﻿{
+  "title": "Q1 campaign sync",
+  "meeting_date": "2026-12-02",
+  "timezone": "Asia/Kolkata",
+  "attendees": [
+    {"name": "Priya Nair", "aliases": ["Priya"]},
+    {"name": "Anita Desai", "aliases": ["Anita"]},
+    {"name": "Rahul Sharma", "aliases": ["Rahul"]},
+    {"name": "Meera Iyer", "aliases": ["Meera"]}
+  ]
+}

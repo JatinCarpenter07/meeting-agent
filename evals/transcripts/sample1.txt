@@ -1,0 +1,9 @@
+﻿Priya: Okay, let's start the website redesign kickoff. The goal is to launch on January 20.
+Anita: I'll send the revised wireframes to everyone by Friday.
+Priya: Great. Rahul, can you set up the staging server by December 11?
+Rahul: Yes, I'll have the staging server ready by December 11.
+Meera: I'll draft the launch announcement email and share it by December 15. It's high priority because marketing needs lead time.
+Priya: Perfect. I'll book the vendor demo for Thursday.
+Anita: Should we decide on the colour palette today?
+Priya: No, let's park that until the wireframes are reviewed.
+Priya: So the decision is final: launch date is January 20. Thanks everyone.
