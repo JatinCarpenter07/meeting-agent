@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     database_url: str
     jwt_secret: str
     fernet_key: str
+    jwt_algorithm: str = "HS256"
+    jwt_expire_minutes: int = 480  # 8 hours, a longer session for demos
 
     # Day 0 change: any OpenAI-compatible provider (Groq now)
     llm_base_url: str
