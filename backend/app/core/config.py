@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     llm_api_key: str
     llm_model: str = "openai/gpt-oss-20b"
     llm_max_retries: int = 2
+    llm_max_tokens: int = 4096
+    llm_structured_method: str = "function_calling"
 
     base_url: str = "http://localhost:8000"
     ui_url: str = "http://localhost:8501"
