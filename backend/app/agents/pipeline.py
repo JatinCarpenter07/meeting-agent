@@ -13,14 +13,14 @@ def _unmask_task(t: ExtractedTask, mapping: dict[str, str]) -> ExtractedTask:
     return t.model_copy(update={f: unmask_text(getattr(t, f), mapping) for f in TEXT_FIELDS})
 
 
-def run_pipeline(transcript: Transcript) -> PipelineResult:
-    # 1) mask PII before the text goes to the LLM
+def extract_stage(transcript: Transcript) -> list[ExtractedTask]:
+    """Mask PII, call the LLM, then map placeholders back to the real values."""
     masked, mapping = mask_pii(transcript.text)
-    # 2) extract (LLM), then map placeholders back
-    extracted = [_unmask_task(t, mapping) for t in extract_tasks(masked, transcript)]
-    # 3) guardrails: drop invented tasks (quote must exist in the ORIGINAL transcript)
-    kept, rejected = check_tasks(extracted, transcript.text)
-    # 4) resolve owners and dates in plain code
+    return [_unmask_task(t, mapping) for t in extract_tasks(masked, transcript)]
+
+
+def resolve_drafts(kept: list[ExtractedTask], transcript: Transcript) -> list[TaskDraft]:
+    """Resolve owners and dates in plain code (the LLM never does this)."""
     drafts: list[TaskDraft] = []
     for t in kept:
         owner = resolve_owner(t.owner_name, transcript.attendees)
@@ -32,6 +32,14 @@ def run_pipeline(transcript: Transcript) -> PipelineResult:
             owner_inferred=t.owner_inferred, deadline_text=t.deadline_text,
             deadline=deadline, deadline_status=deadline_status,
             priority=t.priority, source_quote=t.source_quote))
-    # 5) ask about what is missing or unclear
+    return drafts
+
+
+def run_pipeline(transcript: Transcript) -> PipelineResult:
+    extracted = extract_stage(transcript)
+    # guardrails: drop invented tasks (quote must exist in the ORIGINAL transcript)
+    kept, rejected = check_tasks(extracted, transcript.text)
+    drafts = resolve_drafts(kept, transcript)
+    # ask about what is missing or unclear
     questions = build_questions(drafts, transcript.attendees)
     return PipelineResult(tasks=drafts, rejected=rejected, questions=questions)
