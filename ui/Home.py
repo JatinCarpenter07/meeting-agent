@@ -4,10 +4,12 @@ from datetime import date
 import httpx
 import pandas as pd
 import streamlit as st
+import api_client as api
 
 API_URL = os.getenv("API_URL", "http://localhost:8000")
 
 st.set_page_config(page_title="Meeting-to-Action Agent", page_icon="✅", layout="wide")
+api.render_sidebar()
 st.title("Meeting-to-Action Agent")
 st.write("Paste a meeting transcript and get clear action items: task, owner, deadline and "
          "priority. No account needed.")
