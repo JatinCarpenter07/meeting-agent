@@ -1,0 +1,30 @@
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# backend/app/core/config.py -> repo root is 3 levels up from this folder
+ROOT_DIR = Path(__file__).resolve().parents[3]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=ROOT_DIR / ".env", extra="ignore")
+
+    database_url: str
+    jwt_secret: str
+    fernet_key: str
+
+    # Day 0 change: any OpenAI-compatible provider (Groq now)
+    llm_base_url: str
+    llm_api_key: str
+    llm_model: str = "openai/gpt-oss-20b"
+    llm_max_retries: int = 2
+
+    base_url: str = "http://localhost:8000"
+    ui_url: str = "http://localhost:8501"
+    guest_max_chars: int = 20000
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

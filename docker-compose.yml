@@ -1,0 +1,25 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: meeting_postgres
+    environment:
+      POSTGRES_USER: meeting
+      POSTGRES_PASSWORD: meeting
+      POSTGRES_DB: meeting_agent
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U meeting -d meeting_agent"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  mailhog:
+    image: mailhog/mailhog
+    container_name: meeting_mailhog
+    ports:
+      - "1025:1025"   # SMTP
+      - "8025:8025"   # web inbox
+volumes:
+  pgdata:
