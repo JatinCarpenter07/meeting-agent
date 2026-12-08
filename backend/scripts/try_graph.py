@@ -37,6 +37,7 @@ def show(result: dict) -> None:
         for q in payload["questions"]:
             print(f"  question [{q['kind']}] task {q['task_index']}: {q['question']}")
     if payload and payload["type"] == "review":
+        print("  summary:", (payload.get("summary") or "(empty)").replace("\n", " | "))
         for t in payload["tasks"]:
             print(f"  task: {t['title']} | owner={t['owner_member'] or t['owner_name']} "
                   f"| due={t['deadline'] or t['deadline_text']}")

@@ -25,7 +25,7 @@ def _psycopg_dsn(url: str) -> str:
 
 
 def route_after_clarify(state: GraphState) -> str:
-    return "ask_user" if state.get("questions") else "review"
+    return "ask_user" if state.get("questions") else "summarize"
 
 
 def build_graph(checkpointer):
@@ -37,6 +37,7 @@ def build_graph(checkpointer):
     g.add_node("clarify", n.clarify)
     g.add_node("ask_user", n.ask_user)
     g.add_node("apply_answers", n.apply_answers)
+    g.add_node("summarize", n.summarize)
     g.add_node("review", n.review)
 
     g.add_edge(START, "load_context")
@@ -44,12 +45,12 @@ def build_graph(checkpointer):
     g.add_edge("extract", "guardrails")
     g.add_edge("guardrails", "resolve")
     g.add_edge("resolve", "clarify")
-    g.add_conditional_edges("clarify", route_after_clarify, ["ask_user", "review"])
+    g.add_conditional_edges("clarify", route_after_clarify, ["ask_user", "summarize"])
     g.add_edge("ask_user", "apply_answers")
-    g.add_edge("apply_answers", "review")
+    g.add_edge("apply_answers", "summarize")
+    g.add_edge("summarize", "review")
     g.add_edge("review", END)
     return g.compile(checkpointer=checkpointer)
-
 
 @lru_cache
 def get_graph():
@@ -85,10 +86,12 @@ def get_status(thread_id: str) -> dict:
     return {"status": "done", "payload": None, "values": snap.values}
 
 
-def start(thread_id: str, transcript: Transcript, reference_context: str = "") -> dict:
+def start(thread_id: str, transcript: Transcript, user_id: str | None = None,
+          reference_ids: list[str] | None = None) -> dict:
     get_graph().invoke(
         {"transcript": transcript.model_dump(mode="json"),
-         "reference_context": reference_context},
+         "user_id": user_id or "",
+         "reference_ids": reference_ids or []},
         _config(thread_id))
     return get_status(thread_id)
 

@@ -29,10 +29,11 @@ def dedupe(tasks: list[ExtractedTask]) -> list[ExtractedTask]:
     return kept
 
 
-def extract_tasks(masked_text: str, transcript: Transcript) -> list[ExtractedTask]:
+def extract_tasks(masked_text: str, transcript: Transcript,
+                  reference_context: str = "") -> list[ExtractedTask]:
     tasks: list[ExtractedTask] = []
     for chunk in chunk_text(masked_text):
         result = structured_call(ExtractionResult, EXTRACT_SYSTEM,
-                                 build_user_prompt(chunk, transcript))
+                                 build_user_prompt(chunk, transcript, reference_context))
         tasks.extend(result.tasks)
     return dedupe(tasks)

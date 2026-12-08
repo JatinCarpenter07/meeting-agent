@@ -13,10 +13,12 @@ def _unmask_task(t: ExtractedTask, mapping: dict[str, str]) -> ExtractedTask:
     return t.model_copy(update={f: unmask_text(getattr(t, f), mapping) for f in TEXT_FIELDS})
 
 
-def extract_stage(transcript: Transcript) -> list[ExtractedTask]:
+def extract_stage(transcript: Transcript, reference_context: str = "") -> list[ExtractedTask]:
     """Mask PII, call the LLM, then map placeholders back to the real values."""
     masked, mapping = mask_pii(transcript.text)
-    return [_unmask_task(t, mapping) for t in extract_tasks(masked, transcript)]
+    masked_ref = mask_pii(reference_context)[0] if reference_context else ""
+    return [_unmask_task(t, mapping)
+            for t in extract_tasks(masked, transcript, masked_ref)]
 
 
 def resolve_drafts(kept: list[ExtractedTask], transcript: Transcript) -> list[TaskDraft]:

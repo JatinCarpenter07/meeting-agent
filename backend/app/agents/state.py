@@ -10,3 +10,6 @@ class GraphState(TypedDict, total=False):
     questions: list[dict]     # ClarificationQuestion dicts
     answers: list[dict]       # [{"task_index", "kind", "answer"}]
     approved_tasks: list[dict]  # the final output of the graph
+    user_id: str              # owner of the meeting ("" for guests)
+    reference_ids: list[str]  # ids of the meetings chosen as references
+    summary: str              # short summary plus decisions

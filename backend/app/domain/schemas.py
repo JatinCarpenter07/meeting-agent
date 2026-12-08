@@ -81,3 +81,9 @@ class PipelineResult(BaseModel):
     tasks: list[TaskDraft]
     rejected: list[RejectedTask]
     questions: list[ClarificationQuestion]
+
+
+class SummaryResult(BaseModel):
+    """What the summarize step returns."""
+    summary: str
+    decisions: list[str] = Field(default_factory=list)

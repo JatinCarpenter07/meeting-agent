@@ -4,9 +4,11 @@ from app.agents.guardrails.grounding import check_tasks
 from app.agents.nodes.clarifier import build_questions
 from app.agents.nodes.date_resolver import resolve_deadline
 from app.agents.nodes.owner_resolver import resolve_owner
+from app.agents.nodes.summarizer import summarize_meeting
 from app.agents.pipeline import extract_stage, resolve_drafts
 from app.agents.state import GraphState
 from app.domain.schemas import ExtractedTask, TaskDraft, Transcript
+from app.services.reference_context import build_reference_context
 
 
 def _dump(items) -> list[dict]:
@@ -18,12 +20,13 @@ def _transcript(state: GraphState) -> Transcript:
 
 
 def load_context(state: GraphState) -> dict:
-    # Part 2 fills this from the database (referenced meetings). For now it passes through.
-    return {"reference_context": state.get("reference_context", "")}
+    context = build_reference_context(state.get("user_id"), state.get("reference_ids") or [])
+    return {"reference_context": context}
 
 
 def extract(state: GraphState) -> dict:
-    return {"extracted": _dump(extract_stage(_transcript(state)))}
+    return {"extracted": _dump(extract_stage(_transcript(state),
+                                             state.get("reference_context", "")))}
 
 
 def guardrails(state: GraphState) -> dict:
@@ -77,7 +80,12 @@ def apply_answers(state: GraphState) -> dict:
     return {"tasks": _dump(drafts)}
 
 
+def summarize(state: GraphState) -> dict:
+    return {"summary": summarize_meeting(_transcript(state))}
+
+
 def review(state: GraphState) -> dict:
     # PAUSE 2: the user edits, approves or rejects each task.
-    edited = interrupt({"type": "review", "tasks": state["tasks"]})
+    edited = interrupt({"type": "review", "tasks": state["tasks"],
+                        "summary": state.get("summary", "")})
     return {"approved_tasks": [t for t in edited if t.get("approved", True)]}
