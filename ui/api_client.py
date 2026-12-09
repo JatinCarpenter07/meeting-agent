@@ -87,3 +87,9 @@ def require_login() -> None:
         st.warning("Please log in to use this page.")
         st.page_link("pages/1_Login.py", label="Go to Login")
         st.stop()
+
+
+def open_meeting(meeting_id: str) -> None:
+    """Remember which meeting to show, then jump to the Meeting page."""
+    st.session_state["meeting_id"] = str(meeting_id)
+    st.switch_page("pages/5_Meeting.py")
