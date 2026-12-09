@@ -11,6 +11,9 @@ from app.agents import graph_nodes as n
 from app.agents.state import GraphState
 from app.core.config import get_settings
 from app.domain.schemas import Transcript
+import logging
+
+log = logging.getLogger(__name__)
 
 PAUSE_TO_STATUS = {"clarification": "awaiting_clarification", "review": "awaiting_review"}
 
@@ -110,3 +113,26 @@ def submit_answers(thread_id: str, answers: list[dict]) -> dict:
 
 def submit_review(thread_id: str, tasks: list[dict]) -> dict:
     return _resume(thread_id, "awaiting_review", tasks)
+
+def snapshot_view(snap: dict) -> dict:
+    """Flatten a get_status() result into what the API returns to the UI."""
+    status = snap["status"]
+    payload = snap.get("payload") or {}
+    values = snap.get("values") or {}
+    view = {"status": status, "questions": [], "tasks": [],
+            "rejected": values.get("rejected", []), "summary": ""}
+    if status == "awaiting_clarification":
+        view["questions"] = payload.get("questions", [])
+        view["tasks"] = values.get("tasks", [])
+    elif status == "awaiting_review":
+        view["tasks"] = payload.get("tasks", [])
+        view["summary"] = payload.get("summary", "")
+    return view
+
+
+def delete_thread(thread_id: str) -> None:
+    """Remove every saved checkpoint of a thread. Best effort."""
+    try:
+        get_graph().checkpointer.delete_thread(thread_id)
+    except Exception:  # noqa: BLE001
+        log.warning("could not delete graph thread %s", thread_id, exc_info=True)

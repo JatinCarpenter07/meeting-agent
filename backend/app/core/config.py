@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     base_url: str = "http://localhost:8000"
     ui_url: str = "http://localhost:8501"
     guest_max_chars: int = 20000
+    meeting_max_chars: int = 60000   # logged-in users get a larger limit than guests
+    guest_session_hours: int = 24    # FR-5
 
 
 @lru_cache
