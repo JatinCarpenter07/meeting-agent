@@ -85,9 +85,8 @@ def create_meeting(body: MeetingCreate, background: BackgroundTasks,
     title = body.title.strip() or "Untitled meeting"
     meeting_date = body.meeting_date or today_ist()
     transcript = from_thread.run(registry.get_input("text").to_transcript, {
-        "text": body.transcript, "title": title,
-        "meeting_date": meeting_date, "attendees": []})
-    transcript = transcript.model_copy(update={"attendees": to_member_refs(attendees)})
+    "text": body.transcript, "title": title,
+    "meeting_date": meeting_date, "attendees": to_member_refs(attendees)})
 
     meeting = Meeting(user_id=user.id, title=title, meeting_date=meeting_date,
                       source_type="text", transcript_text=body.transcript,
