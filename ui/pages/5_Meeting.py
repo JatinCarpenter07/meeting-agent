@@ -18,6 +18,8 @@ flash = st.session_state.pop("flash", None)
 if flash:
     st.success(flash)
 
+st.page_link("pages/3_Dashboard.py", label="Back to dashboard")
+
 try:
     meeting = api.request("GET", f"/meetings/{meeting_id}")
 except api.ApiError as e:
@@ -249,7 +251,21 @@ def show_saved(m: dict) -> None:
     b1.button("Create in Todoist", disabled=True)
     b2.button("Send by email", disabled=True)
     st.caption("Todoist and email arrive on Day 3.")
-
+    st.divider()
+    a1, a2 = st.columns(2)
+    if a1.button("Use as reference in a new meeting"):
+        st.session_state["reference_ids"] = [m["id"]]
+        st.switch_page("pages/4_New_Meeting.py")
+    with a2.popover("Delete meeting"):
+        st.write("Delete this meeting, its tasks and its saved state? This cannot be undone.")
+        if st.button("Yes, delete this meeting", key="delete_meeting", type="primary"):
+            try:
+                api.request("DELETE", f"/meetings/{m['id']}")
+                st.session_state.pop("meeting_id", None)
+                st.session_state["flash"] = "Meeting deleted."
+                st.switch_page("pages/3_Dashboard.py")
+            except api.ApiError as e:
+                st.error(str(e))
 
 if status == "processing":
     show_processing()

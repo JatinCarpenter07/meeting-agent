@@ -7,7 +7,8 @@ api.render_sidebar()
 st.title("Login")
 
 if api.is_logged_in():
-    st.success("You are signed in. Open **Members** in the sidebar to manage your team.")
+    st.success("You are signed in.")
+    st.page_link("pages/3_Dashboard.py", label="Go to your dashboard")
     st.stop()
 
 login_tab, register_tab = st.tabs(["Log in", "Create account"])
@@ -19,7 +20,7 @@ with login_tab:
         if st.form_submit_button("Log in", type="primary"):
             try:
                 api.login(email.strip(), password)
-                st.rerun()
+                st.switch_page("pages/3_Dashboard.py")
             except api.ApiError as e:
                 st.error(str(e))
 
@@ -33,6 +34,6 @@ with register_tab:
             try:
                 api.register(name.strip(), reg_email.strip(), reg_password)
                 api.login(reg_email.strip(), reg_password)
-                st.rerun()
+                st.switch_page("pages/3_Dashboard.py")
             except api.ApiError as e:
                 st.error(str(e))
