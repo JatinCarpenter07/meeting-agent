@@ -40,7 +40,8 @@ def test_create_task_sends_the_expected_fields(monkeypatch):
     result = asyncio.run(server.create_task(CTX, "Send budget", "p1", 4, None, "2026-12-30"))
     assert result["external_id"] == "abc"
     assert sent == {"content": "Send budget", "project_id": "p1", "priority": 4,
-                    "due_date": "2026-12-30"}
+                    "due_date": "2026-12-30",
+                    "deadline_date": "2026-12-30"}
 
 
 @pytest.mark.parametrize("response, code", [
@@ -58,3 +59,22 @@ def test_errors_carry_a_code(monkeypatch, response, code):
 def test_missing_token_is_refused():
     with pytest.raises(server.TodoistError, match="TODOIST_UNAUTHORIZED"):
         asyncio.run(server.list_containers(SimpleNamespace(headers={})))
+
+
+def test_assignee_is_sent_when_given(monkeypatch):
+    sent = {}
+
+    def handler(request):
+        sent.update(json.loads(request.content))
+        return httpx.Response(200, json={"id": "abc"})
+
+    mock_todoist(monkeypatch, handler)
+    asyncio.run(server.create_task(CTX, "x", "p1", assignee_id="u7"))
+    assert sent["assignee_id"] == "u7"
+
+
+def test_list_assignees(monkeypatch):
+    person = {"id": "u7", "name": "Rahul", "email": "r@example.com"}
+    mock_todoist(monkeypatch, lambda request: httpx.Response(
+        200, json={"results": [person], "next_cursor": None}))
+    assert asyncio.run(server.list_assignees(CTX, "p1")) == {"assignees": [person]}

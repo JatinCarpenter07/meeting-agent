@@ -1,4 +1,6 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+from app.providers.base import Assignee, Container
 
 
 class IntegrationOut(BaseModel):
@@ -8,3 +10,16 @@ class IntegrationOut(BaseModel):
     capabilities: list[str]
     mcp_endpoint: str
     connected: bool
+
+
+class ContainersOut(BaseModel):
+    containers: list[Container]
+    default_container_id: str | None = None
+
+
+class AssigneesOut(BaseModel):
+    assignees: list[Assignee]
+
+
+class IntegrationSettingsIn(BaseModel):
+    default_container_id: str = Field(min_length=1, max_length=100)

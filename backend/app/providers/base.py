@@ -20,6 +20,12 @@ class Container(BaseModel):          # a Todoist project, Jira project, Trello l
     name: str
 
 
+class Assignee(BaseModel):           # someone a task in a container can be assigned to
+    id: str
+    name: str
+    email: str | None = None
+
+
 class ExternalRef(BaseModel):
     external_id: str
     external_url: str | None = None
@@ -40,10 +46,21 @@ class SendResult(BaseModel):
     ok: bool
     error: str | None = None
 
+
 class OAuthError(RuntimeError):
     def __init__(self, message: str, code: str | None = None):
         super().__init__(message)
         self.code = code
+
+
+class ProviderError(RuntimeError):
+    """A provider call failed. code: UNAUTHORIZED, LIMIT, RATE_LIMIT, UNAVAILABLE,
+    TIMEOUT (outcome unknown) or ERROR."""
+
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+
 
 class InputAdapter(Protocol):
     key: str
@@ -58,8 +75,10 @@ class TaskProvider(Protocol):
     def auth_url(self, user_id: str, state: str) -> str: ...
     async def handle_callback(self, user_id: str, code: str) -> Connection: ...
     async def list_containers(self, conn: Connection) -> list[Container]: ...
-    async def create_task(self, conn: Connection, container_id: str,
-                          task: TaskDraft) -> ExternalRef: ...
+    async def list_assignees(self, conn: Connection,
+                             container_id: str) -> list[Assignee]: ...
+    async def create_task(self, conn: Connection, container_id: str, task: TaskDraft,
+                          assignee_id: str | None = None) -> ExternalRef: ...
     async def disconnect(self, conn: Connection) -> None: ...
     async def refresh(self, conn: Connection) -> Connection: ...
 

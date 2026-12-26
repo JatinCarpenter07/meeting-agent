@@ -5,7 +5,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.agents import graph
-from app.api import auth, guest, integrations, meetings, members
+from app.api import auth, exports, guest, integrations, meetings, members
 from app.core.config import get_settings
 
 settings = get_settings()
@@ -25,6 +25,7 @@ app.include_router(members.router)
 app.include_router(meetings.router)
 app.include_router(guest.router)
 app.include_router(integrations.router)
+app.include_router(exports.router)
 
 
 @app.get("/health")

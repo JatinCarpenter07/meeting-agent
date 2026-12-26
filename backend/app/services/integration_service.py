@@ -10,7 +10,7 @@ from app.core.config import get_settings
 from app.core.encryption import EncryptionError, decrypt_token, encrypt_token
 from app.db.models import IntegrationConnection, OAuthState
 from app.providers import registry
-from app.providers.base import Connection, OAuthError
+from app.providers.base import Connection, OAuthError, ProviderError
 
 log = logging.getLogger(__name__)
 
@@ -75,14 +75,23 @@ def connect(db: Session, user_id, key: str, code: str) -> None:
     _store(row, conn)
 
 
-def get_valid_access_token(db: Session, user_id, key: str) -> str:
-    """Refreshes if needed. Commits, which also releases the row lock."""
+def get_valid_access_token(db: Session, user_id, key: str,
+                           rejected_token: str | None = None) -> str:
+    """Refreshes if the token is expiring, or if the provider just rejected it.
+    Commits, which also releases the row lock."""
     row = _get_row(db, user_id, key, lock=True)
     if row is None or row.status != "active":
         raise NotConnected(key)
     conn = _load(row)
     soon = datetime.now(timezone.utc) + timedelta(minutes=5)
-    if conn.expires_at and conn.expires_at <= soon:
+    expiring = conn.expires_at and conn.expires_at <= soon
+    # if another request already refreshed, the stored token differs: just use it
+    rejected = rejected_token is not None and conn.access_token == rejected_token
+    if expiring or rejected:
+        if not conn.refresh_token:
+            row.status = "revoked"
+            db.commit()
+            raise NotConnected(key)
         try:
             conn = asyncio.run(registry.get_task(key).refresh(conn))
         except OAuthError as e:
@@ -95,6 +104,33 @@ def get_valid_access_token(db: Session, user_id, key: str) -> str:
         _store(row, conn)
     db.commit()
     return conn.access_token
+
+
+def call_with_refresh(db: Session, user_id, key: str, action):
+    """Run action(provider, connection). On UNAUTHORIZED refresh once and retry once."""
+    provider = registry.get_task(key)
+    token = get_valid_access_token(db, user_id, key)
+    try:
+        return asyncio.run(action(provider, Connection(provider_key=key, access_token=token)))
+    except ProviderError as e:
+        if e.code != "UNAUTHORIZED":
+            raise
+    token = get_valid_access_token(db, user_id, key, rejected_token=token)
+    return asyncio.run(action(provider, Connection(provider_key=key, access_token=token)))
+
+
+def get_default_container(db: Session, user_id, key: str) -> str | None:
+    row = _get_row(db, user_id, key)
+    return (row.settings or {}).get("default_container_id") if row else None
+
+
+def set_default_container(db: Session, user_id, key: str, container_id: str) -> None:
+    """The caller commits."""
+    row = _get_row(db, user_id, key)
+    if row is None or row.status != "active":
+        raise NotConnected(key)
+    # assign a new dict so SQLAlchemy notices the change
+    row.settings = {**(row.settings or {}), "default_container_id": container_id}
 
 
 def disconnect(db: Session, user_id, key: str) -> None:

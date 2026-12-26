@@ -1,4 +1,5 @@
 """Todoist MCP server. The user's token arrives in a request header, never as a tool argument."""
+import re
 from typing import Any
 
 import httpx
@@ -66,29 +67,48 @@ def ping() -> str:
     return "todoist ok"
 
 
-@mcp.tool()
-async def list_containers(ctx: Context) -> dict[str, Any]:
-    """All the user's Todoist projects."""
-    token, projects, cursor = _token(ctx), [], None
+async def _read_all(token: str, path: str) -> list[dict]:
+    """Follow next_cursor until every page is read."""
+    items, cursor = [], None
     for _ in range(MAX_PAGES):
         params = {"limit": 200, **({"cursor": cursor} if cursor else {})}
-        data = await _request(token, "GET", "/projects", params=params)
-        projects += [{"id": p["id"], "name": p["name"]} for p in data.get("results", [])]
+        data = await _request(token, "GET", path, params=params)
+        items += data.get("results", [])
         cursor = data.get("next_cursor")
         if not cursor:
             break
-    return {"containers": projects}
+    return items
+
+
+@mcp.tool()
+async def list_containers(ctx: Context) -> dict[str, Any]:
+    """All the user's Todoist projects."""
+    projects = await _read_all(_token(ctx), "/projects")
+    return {"containers": [{"id": p["id"], "name": p["name"]} for p in projects]}
+
+
+@mcp.tool()
+async def list_assignees(ctx: Context, container_id: str) -> dict[str, Any]:
+    """People a task in this project can be assigned to (the project's collaborators)."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", container_id):  # it becomes part of the URL
+        raise TodoistError("TODOIST_ERROR", "Invalid project id.")
+    people = await _read_all(_token(ctx), f"/projects/{container_id}/collaborators")
+    return {"assignees": [{"id": p["id"], "name": p["name"], "email": p["email"]}
+                          for p in people]}
 
 
 @mcp.tool()
 async def create_task(ctx: Context, content: str, project_id: str, priority: int = 1,
-                      description: str | None = None, due_date: str | None = None) -> dict[str, Any]:
+                      description: str | None = None, due_date: str | None = None,
+                      assignee_id: str | None = None) -> dict[str, Any]:
     """Create one task. priority: 4 is the most urgent, 1 is normal. due_date: YYYY-MM-DD."""
     body = {"content": content[:500], "project_id": project_id, "priority": priority}
     if description:
         body["description"] = description[:16383]
-    if due_date:
-        body["due_date"] = due_date
+    if due_date:  # the calendar date and Todoist's separate "Deadline" field
+        body["due_date"] = body["deadline_date"] = due_date
+    if assignee_id:
+        body["assignee_id"] = assignee_id
     data = await _request(_token(ctx), "POST", "/tasks", json=body)
     return {"external_id": data["id"],
             "external_url": f"https://app.todoist.com/app/task/{data['id']}"}
