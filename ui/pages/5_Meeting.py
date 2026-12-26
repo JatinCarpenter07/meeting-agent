@@ -4,6 +4,7 @@ import pandas as pd
 import streamlit as st
 
 import api_client as api
+import export_panel
 
 st.set_page_config(page_title="Meeting - Meeting-to-Action Agent", layout="wide")
 api.require_login()
@@ -247,10 +248,9 @@ def show_saved(m: dict) -> None:
 
     st.divider()
     st.subheader("Output actions")
-    b1, b2 = st.columns(2)
-    b1.button("Create in Todoist", disabled=True)
-    b2.button("Send by email", disabled=True)
-    st.caption("Todoist and email arrive on Day 3.")
+    export_panel.render(m)
+    st.button("Send by email", disabled=True)
+    st.caption("Email arrives in the next step.")
     st.divider()
     a1, a2 = st.columns(2)
     if a1.button("Use as reference in a new meeting"):
