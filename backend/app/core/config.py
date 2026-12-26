@@ -29,6 +29,12 @@ class Settings(BaseSettings):
     guest_max_chars: int = 20000
     meeting_max_chars: int = 60000   # logged-in users get a larger limit than guests
     guest_session_hours: int = 24    # FR-5
+    todoist_mcp_url: str = "http://localhost:8001/mcp"
+    email_mcp_url: str = "http://localhost:8002/mcp"
+    todoist_client_id: str = ""
+    todoist_client_secret: str = ""
+    todoist_redirect_uri: str = "http://localhost:8000/integrations/todoist/callback"
+    oauth_state_minutes: int = 10
 
 
 @lru_cache

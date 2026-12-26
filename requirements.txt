@@ -27,3 +27,5 @@ ormsgpack==1.13.1
 psycopg==3.3.9
 psycopg-binary==3.3.9
 psycopg-pool==3.3.4
+cryptography==51.0.1
+mcp==2.3.0

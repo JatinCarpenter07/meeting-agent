@@ -89,6 +89,8 @@ class Task(Base):
 
 class IntegrationConnection(Base):
     __tablename__ = "integration_connections"
+    __table_args__ = (UniqueConstraint("user_id", "provider_key",
+                                       name="uq_integration_user_provider"),)
     id: Mapped[uuid.UUID] = pk()
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     provider_key: Mapped[str] = mapped_column(String(50))
@@ -149,4 +151,12 @@ class AuditEvent(Base):
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     event_type: Mapped[str] = mapped_column(String(50))
     payload: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    created_at: Mapped[datetime] = created()
+
+class OAuthState(Base):
+    __tablename__ = "oauth_states"
+    state: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    provider_key: Mapped[str] = mapped_column(String(50))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = created()

@@ -12,6 +12,7 @@ class Connection(BaseModel):
     refresh_token: str | None = None
     expires_at: datetime | None = None
     settings: dict = Field(default_factory=dict)
+    scopes: str | None = None
 
 
 class Container(BaseModel):          # a Todoist project, Jira project, Trello list
@@ -39,6 +40,10 @@ class SendResult(BaseModel):
     ok: bool
     error: str | None = None
 
+class OAuthError(RuntimeError):
+    def __init__(self, message: str, code: str | None = None):
+        super().__init__(message)
+        self.code = code
 
 class InputAdapter(Protocol):
     key: str
@@ -56,6 +61,7 @@ class TaskProvider(Protocol):
     async def create_task(self, conn: Connection, container_id: str,
                           task: TaskDraft) -> ExternalRef: ...
     async def disconnect(self, conn: Connection) -> None: ...
+    async def refresh(self, conn: Connection) -> Connection: ...
 
 
 class NotificationProvider(Protocol):
