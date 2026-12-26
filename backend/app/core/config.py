@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     guest_session_hours: int = 24    # FR-5
     todoist_mcp_url: str = "http://localhost:8001/mcp"
     email_mcp_url: str = "http://localhost:8002/mcp"
+    mcp_shared_secret: str = ""
     todoist_client_id: str = ""
     todoist_client_secret: str = ""
     todoist_redirect_uri: str = "http://localhost:8000/integrations/todoist/callback"

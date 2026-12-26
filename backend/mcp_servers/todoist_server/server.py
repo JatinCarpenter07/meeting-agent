@@ -1,7 +1,63 @@
-from mcp.server.mcpserver import MCPServer
-from mcp.server.transport_security import TransportSecuritySettings
+"""Todoist MCP server. The user's token arrives in a request header, never as a tool argument."""
+from typing import Any
+
+import httpx
+from mcp.server.mcpserver import Context, MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+
+from mcp_servers.security import serve
+
+API = "https://api.todoist.com/api/v1"
+TOKEN_HEADER = "x-todoist-token"
+MAX_PAGES = 20  # 20 x 200 projects; stops a bad cursor from looping forever
 
 mcp = MCPServer("todoist")
+
+
+class TodoistError(ToolError):  # ToolError keeps our message; other errors are hidden
+    """The message starts with a code that the API reads."""
+
+    def __init__(self, code: str, message: str):
+        super().__init__(f"{code}: {message}")
+
+
+def _client(token: str) -> httpx.AsyncClient:
+    return httpx.AsyncClient(headers={"Authorization": f"Bearer {token}"}, timeout=20)
+
+
+def _token(ctx: Context) -> str:
+    token = (ctx.headers or {}).get(TOKEN_HEADER, "")
+    if not token:
+        raise TodoistError("TODOIST_UNAUTHORIZED", "No Todoist token was sent.")
+    return token
+
+
+def _check(r: httpx.Response) -> dict:
+    if r.status_code == 401:
+        raise TodoistError("TODOIST_UNAUTHORIZED", "The Todoist token is expired or invalid.")
+    if r.status_code == 429:
+        raise TodoistError("TODOIST_RATE_LIMIT", "Too many requests. Try again shortly.")
+    try:
+        data = r.json()
+    except ValueError:
+        data = {}
+    if r.is_success:
+        return data
+    tag = str(data.get("error_tag", ""))
+    if "LIMIT" in tag or "MAX_" in tag or "max_count" in (data.get("error_extra") or {}):
+        raise TodoistError("TODOIST_LIMIT", "Your Todoist plan limit has been reached.")
+    raise TodoistError("TODOIST_ERROR",
+                       f"Todoist returned HTTP {r.status_code} {tag}".strip() + ".")
+
+
+async def _request(token: str, method: str, path: str, **kwargs) -> dict:
+    try:
+        async with _client(token) as client:
+            return _check(await client.request(method, f"{API}{path}", **kwargs))
+    except httpx.ConnectError as e:  # never reached Todoist, so nothing was created
+        raise TodoistError("TODOIST_UNAVAILABLE", "Could not reach Todoist.") from e
+    except httpx.HTTPError as e:  # sent, but no answer: the outcome is unknown
+        raise TodoistError("TODOIST_TIMEOUT", "Todoist did not answer in time.") from e
 
 
 @mcp.tool()
@@ -10,10 +66,33 @@ def ping() -> str:
     return "todoist ok"
 
 
+@mcp.tool()
+async def list_containers(ctx: Context) -> dict[str, Any]:
+    """All the user's Todoist projects."""
+    token, projects, cursor = _token(ctx), [], None
+    for _ in range(MAX_PAGES):
+        params = {"limit": 200, **({"cursor": cursor} if cursor else {})}
+        data = await _request(token, "GET", "/projects", params=params)
+        projects += [{"id": p["id"], "name": p["name"]} for p in data.get("results", [])]
+        cursor = data.get("next_cursor")
+        if not cursor:
+            break
+    return {"containers": projects}
+
+
+@mcp.tool()
+async def create_task(ctx: Context, content: str, project_id: str, priority: int = 1,
+                      description: str | None = None, due_date: str | None = None) -> dict[str, Any]:
+    """Create one task. priority: 4 is the most urgent, 1 is normal. due_date: YYYY-MM-DD."""
+    body = {"content": content[:500], "project_id": project_id, "priority": priority}
+    if description:
+        body["description"] = description[:16383]
+    if due_date:
+        body["due_date"] = due_date
+    data = await _request(_token(ctx), "POST", "/tasks", json=body)
+    return {"external_id": data["id"],
+            "external_url": f"https://app.todoist.com/app/task/{data['id']}"}
+
+
 if __name__ == "__main__":
-    mcp.run(
-        transport="streamable-http", host="0.0.0.0", port=8001,
-        stateless_http=True, json_response=True,
-        transport_security=TransportSecuritySettings(
-            enable_dns_rebinding_protection=True,
-            allowed_hosts=["localhost:*", "127.0.0.1:*", "todoist-mcp:*"]))
+    serve(mcp, port=8001, service_name="todoist-mcp")
