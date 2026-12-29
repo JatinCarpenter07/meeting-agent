@@ -5,6 +5,8 @@ import streamlit as st
 
 import api_client as api
 import export_panel
+import email_panel
+import history_panel
 
 st.set_page_config(page_title="Meeting - Meeting-to-Action Agent", layout="wide")
 api.require_login()
@@ -249,8 +251,8 @@ def show_saved(m: dict) -> None:
     st.divider()
     st.subheader("Output actions")
     export_panel.render(m)
-    st.button("Send by email", disabled=True)
-    st.caption("Email arrives in the next step.")
+    email_panel.render(m)
+    history_panel.render(m)
     st.divider()
     a1, a2 = st.columns(2)
     if a1.button("Use as reference in a new meeting"):

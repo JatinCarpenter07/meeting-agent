@@ -12,6 +12,26 @@ except api.ApiError as e:
     st.error(str(e))
     st.stop()
 
+
+def default_project(key: str) -> None:
+    try:
+        data = api.request("GET", f"/integrations/{key}/containers")
+        projects = {p["id"]: p["name"] for p in data["containers"]}
+        if not projects:
+            st.info("No projects were found.")
+            return
+        ids, current = list(projects), data["default_container_id"]
+        chosen = st.selectbox("Default project", ids, format_func=projects.get,
+                              index=ids.index(current) if current in ids else None,
+                              placeholder="Choose a project", key=f"default_{key}")
+        if st.button("Save default project", key=f"save_{key}", disabled=chosen is None):
+            api.request("PUT", f"/integrations/{key}/settings",
+                        json={"default_container_id": chosen})
+            st.success("Default project saved.")
+    except api.ApiError as e:
+        st.error(str(e))
+
+
 for item in items:
     st.subheader(item["name"])
     key = item["key"]
@@ -20,6 +40,8 @@ for item in items:
     elif item["connected"]:
         st.session_state.pop(f"url_{key}", None)
         st.success("Connected")
+        if "containers" in item["capabilities"]:
+            default_project(key)
         if st.button("Disconnect", key=f"off_{key}"):
             try:
                 api.request("DELETE", f"/integrations/{key}")

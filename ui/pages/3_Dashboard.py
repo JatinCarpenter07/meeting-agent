@@ -32,6 +32,7 @@ if q.strip():
     params["q"] = q.strip()
 try:
     meetings = api.request("GET", "/meetings?" + urlencode(params))
+    history = api.request("GET", "/history")
 except api.ApiError as e:
     st.error(str(e))
     st.stop()
@@ -43,18 +44,20 @@ if not meetings:
         st.info("No meetings yet. Create your first one with **New meeting**.")
     st.stop()
 
-header = st.columns([4, 2, 2, 1, 1])
-for col, text in zip(header, ["Title", "Date", "Status", "Tasks", ""]):
+widths = [3, 2, 2, 1, 1, 3, 1]
+header = st.columns(widths)
+for col, text in zip(header, ["Title", "Date", "Status", "Tasks", "Todoist", "Emailed to", ""]):
     col.markdown(f"**{text}**")
 st.divider()
 
 for m in meetings:
-    row = st.columns([4, 2, 2, 1, 1])
+    done = history.get(m["id"], {})
+    row = st.columns(widths)
     row[0].write(m["title"])
     row[1].write(m["meeting_date"])
     row[2].write(STATUS_LABELS.get(m["status"], m["status"]))
     row[3].write(m["task_count"] if m["status"] == "saved" else "-")
-    if row[4].button("Open", key=f"open_{m['id']}"):
+    row[4].write(done.get("todoist") or "-")
+    row[5].write(", ".join(done.get("emailed_to", [])) or "-")
+    if row[6].button("Open", key=f"open_{m['id']}"):
         api.open_meeting(m["id"])
-
-st.caption("Todoist and email status for each meeting will appear here on Day 3.")
