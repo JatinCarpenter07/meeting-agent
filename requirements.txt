@@ -29,3 +29,4 @@ psycopg-binary==3.3.9
 psycopg-pool==3.3.4
 cryptography==51.0.1
 mcp==2.3.0
+aiosmtplib==5.1.5

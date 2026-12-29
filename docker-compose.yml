@@ -41,6 +41,7 @@ services:
       SMTP_HOST: mailhog
       SMTP_PORT: 1025
       MCP_SHARED_SECRET: ${MCP_SHARED_SECRET:?set MCP_SHARED_SECRET in .env}
+      MAIL_FROM: ${MAIL_FROM:-meeting-agent@localhost}      
     ports:
       - "127.0.0.1:8002:8002"
     depends_on:

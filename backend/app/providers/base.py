@@ -40,11 +40,14 @@ class Message(BaseModel):
     subject: str
     body_text: str
     body_html: str | None = None
+    reply_to: str | None = None      # the organizer, so replies reach a person
+    from_name: str | None = None
 
 
 class SendResult(BaseModel):
     ok: bool
     error: str | None = None
+    unknown: bool = False            # the message may or may not have gone out
 
 
 class OAuthError(RuntimeError):
