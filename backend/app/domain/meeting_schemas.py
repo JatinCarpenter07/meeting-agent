@@ -48,6 +48,8 @@ class MeetingStatusOut(BaseModel):
     tasks: list[TaskDraft] = Field(default_factory=list)
     rejected: list[RejectedTask] = Field(default_factory=list)
     summary: str = ""
+    flagged_lines: list[str] = Field(default_factory=list)
+    scan_notice: str = ""
 
 
 class AttendeeOut(BaseModel):

@@ -7,6 +7,7 @@ import api_client as api
 import export_panel
 import email_panel
 import history_panel
+import security_notice
 
 st.set_page_config(page_title="Meeting - Meeting-to-Action Agent", layout="wide")
 api.require_login()
@@ -119,6 +120,7 @@ def show_review() -> None:
     tasks = s["tasks"]
 
     st.subheader("Review tasks")
+    security_notice.show(s)
     if s["summary"]:
         with st.expander("Meeting summary", expanded=True):
             st.write(s["summary"])
@@ -134,7 +136,7 @@ def show_review() -> None:
     else:
         extras = sorted({original_label(t) for t in tasks} - set(by_label) - {""})
         rows = [{
-            "Include": True,
+            "Include": not t.get("flagged", False),
             "Title": t["title"],
             "Owner": original_label(t),
             "Owner source": ("inferred" if t["owner_inferred"]

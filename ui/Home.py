@@ -4,6 +4,7 @@ import pandas as pd
 import streamlit as st
 
 import api_client as api
+import security_notice
 
 st.set_page_config(page_title="Meeting-to-Action Agent", page_icon="✅", layout="wide")
 api.render_sidebar()
@@ -80,6 +81,7 @@ def show_review(g: dict) -> None:
     meta = st.session_state.get("meta", {"title": "Meeting", "date": ""})
     tasks = g["tasks"]
     st.subheader("Review tasks")
+    security_notice.show(g)
     if g.get("summary"):
         with st.expander("Meeting summary", expanded=True):
             st.write(g["summary"])
@@ -91,7 +93,7 @@ def show_review(g: dict) -> None:
         for t in tasks:
             owner = t["owner_member"] or t["owner_name"] or ""
             rows.append({
-                "Include": True,
+                "Include": not t.get("flagged", False),
                 "Title": t["title"],
                 "Owner": owner,
                 "Owner source": "inferred" if t["owner_inferred"] else ("stated" if owner else ""),

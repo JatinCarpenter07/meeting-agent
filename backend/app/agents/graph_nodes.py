@@ -9,6 +9,7 @@ from app.agents.pipeline import extract_stage, resolve_drafts
 from app.agents.state import GraphState
 from app.domain.schemas import ExtractedTask, TaskDraft, Transcript
 from app.services.reference_context import build_reference_context
+from app.agents.guardrails.injection import quotes_flagged_line, scan_transcript
 
 
 def _dump(items) -> list[dict]:
@@ -35,11 +36,19 @@ def guardrails(state: GraphState) -> dict:
     kept, rejected = check_tasks(extracted, transcript.text)
     return {"extracted": _dump(kept), "rejected": _dump(rejected)}
 
+def injection_check(state: GraphState) -> dict:
+    result = scan_transcript(_transcript(state).text)
+    notice = ("" if result.model_available else
+              "The AI injection check was unavailable, so only simple pattern rules were used.")
+    return {"flagged_lines": result.flagged_lines, "scan_notice": notice}
 
 def resolve(state: GraphState) -> dict:
     kept = [ExtractedTask.model_validate(d) for d in state["extracted"]]
-    return {"tasks": _dump(resolve_drafts(kept, _transcript(state)))}
-
+    drafts = resolve_drafts(kept, _transcript(state))
+    flagged = state.get("flagged_lines") or []
+    for d in drafts:
+        d.flagged = quotes_flagged_line(d.source_quote, flagged)
+    return {"tasks": _dump(drafts)}
 
 def clarify(state: GraphState) -> dict:
     drafts = [TaskDraft.model_validate(d) for d in state["tasks"]]

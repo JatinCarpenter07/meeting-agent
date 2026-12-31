@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     todoist_client_secret: str = ""
     todoist_redirect_uri: str = "http://localhost:8000/integrations/todoist/callback"
     oauth_state_minutes: int = 10
+    injection_model: str = "meta-llama/llama-prompt-guard-2-86m"
+    injection_threshold: float = 0.5
+    injection_rules_mode: str = "fallback"  # or "always"
 
 
 @lru_cache

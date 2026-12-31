@@ -30,13 +30,14 @@ class GuestResult(PipelineResult):
     session_id: str
     status: str
     summary: str = ""
+    flagged_lines: list[str] = Field(default_factory=list)
+    scan_notice: str = ""
 
 
 def _result(session_id, snap: dict) -> GuestResult:
     view = graph.snapshot_view(snap)
     return GuestResult(session_id=str(session_id), status=view["status"],
-                       tasks=view["tasks"], rejected=view["rejected"],
-                       questions=view["questions"], summary=view["summary"])
+                       tasks=view["tasks"], rejected=view["rejected"],flagged_lines=view["flagged_lines"], scan_notice=view["scan_notice"],questions=view["questions"], summary=view["summary"])
 
 
 def _start_session(body: GuestConvertRequest, transcript: Transcript) -> GuestResult:

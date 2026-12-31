@@ -13,3 +13,5 @@ class GraphState(TypedDict, total=False):
     user_id: str              # owner of the meeting ("" for guests)
     reference_ids: list[str]  # ids of the meetings chosen as references
     summary: str              # short summary plus decisions
+    flagged_lines: list[str]  # lines that look like instructions to the AI
+    scan_notice: str          # set when the guard model was unavailable

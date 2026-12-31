@@ -62,6 +62,7 @@ class TaskDraft(BaseModel):
     deadline_status: DeadlineStatus = "missing"
     priority: Priority = Priority.medium
     source_quote: str
+    flagged: bool = False  # quotes a suspicious line, so it starts unticked
 
 
 class ClarificationQuestion(BaseModel):

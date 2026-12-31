@@ -34,6 +34,7 @@ def route_after_clarify(state: GraphState) -> str:
 def build_graph(checkpointer):
     g = StateGraph(GraphState)
     g.add_node("load_context", n.load_context)
+    g.add_node("injection_check", n.injection_check)
     g.add_node("extract", n.extract)
     g.add_node("guardrails", n.guardrails)
     g.add_node("resolve", n.resolve)
@@ -44,7 +45,8 @@ def build_graph(checkpointer):
     g.add_node("review", n.review)
 
     g.add_edge(START, "load_context")
-    g.add_edge("load_context", "extract")
+    g.add_edge("load_context", "injection_check")
+    g.add_edge("injection_check", "extract")
     g.add_edge("extract", "guardrails")
     g.add_edge("guardrails", "resolve")
     g.add_edge("resolve", "clarify")
@@ -121,6 +123,8 @@ def snapshot_view(snap: dict) -> dict:
     values = snap.get("values") or {}
     view = {"status": status, "questions": [], "tasks": [],
             "rejected": values.get("rejected", []), "summary": ""}
+    view["flagged_lines"] = values.get("flagged_lines", [])
+    view["scan_notice"] = values.get("scan_notice", "")
     if status == "awaiting_clarification":
         view["questions"] = payload.get("questions", [])
         view["tasks"] = values.get("tasks", [])
