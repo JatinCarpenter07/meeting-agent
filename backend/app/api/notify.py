@@ -1,3 +1,4 @@
+
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -11,6 +12,7 @@ from app.db.session import get_db
 from app.domain.notify_schemas import NotifyPreview, NotifyRequest, NotifyResponse
 from app.services import notification_service as notifications
 from app.services.email_content import build_email
+from app.core.tracing import meeting_trace
 
 router = APIRouter(prefix="/meetings/{meeting_id}/notify", tags=["notify"])
 
@@ -47,8 +49,9 @@ def notify(meeting_id: uuid.UUID, body: NotifyRequest,
            user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
     meeting, plan = _plan(db, user, meeting_id, body)
     try:
-        results = notifications.send_notifications(
-            db, user, meeting, plan, body.include_summary, body.resend)
+        with meeting_trace(meeting.id, "email"):
+            results = notifications.send_notifications(
+                db, user, meeting, plan, body.include_summary, body.resend)
     except notifications.NotifyError as e:
         raise HTTPException(e.status, str(e))
     return {"results": results}

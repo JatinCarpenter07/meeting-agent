@@ -8,6 +8,7 @@ from langchain_openai import ChatOpenAI
 from pydantic import BaseModel
 
 from app.core.config import get_settings
+from app.core import tracing
 
 T = TypeVar("T", bound=BaseModel)
 log = logging.getLogger(__name__)
@@ -36,6 +37,7 @@ def structured_call(schema: type[T], system: str, user: str, retries: int | None
     s = get_settings()
     retries = s.llm_max_retries if retries is None else retries
     llm = get_llm()
+    traced = {"callbacks": tracing.llm_callbacks()}
     last_error: Exception | None = None
 
     for attempt in range(retries + 1):
@@ -43,7 +45,7 @@ def structured_call(schema: type[T], system: str, user: str, retries: int | None
         try:
             result = llm.with_structured_output(
                 schema, method=s.llm_structured_method).invoke(
-                [("system", system), ("user", user)])
+                [("system", system), ("user", user)], config=traced)
             return schema.model_validate(result)
         except Exception as e:  # noqa: BLE001
             last_error = e
@@ -54,7 +56,7 @@ def structured_call(schema: type[T], system: str, user: str, retries: int | None
         try:
             hint = ("\n\nReturn ONLY a JSON object that matches this JSON schema, "
                     "with no other text:\n" + json.dumps(schema.model_json_schema()))
-            reply = llm.invoke([("system", system + hint), ("user", user)])
+            reply = llm.invoke([("system", system + hint), ("user", user)], config=traced)
             return schema.model_validate_json(_extract_json(str(reply.content)))
         except Exception as e:  # noqa: BLE001
             last_error = e

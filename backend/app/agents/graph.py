@@ -11,6 +11,7 @@ from app.agents import graph_nodes as n
 from app.agents.state import GraphState
 from app.core.config import get_settings
 from app.domain.schemas import Transcript
+from app.core import tracing
 import logging
 
 log = logging.getLogger(__name__)
@@ -33,15 +34,10 @@ def route_after_clarify(state: GraphState) -> str:
 
 def build_graph(checkpointer):
     g = StateGraph(GraphState)
-    g.add_node("load_context", n.load_context)
-    g.add_node("injection_check", n.injection_check)
-    g.add_node("extract", n.extract)
-    g.add_node("guardrails", n.guardrails)
-    g.add_node("resolve", n.resolve)
-    g.add_node("clarify", n.clarify)
+    for name in ("load_context", "injection_check", "extract", "guardrails",
+                 "resolve", "clarify", "apply_answers", "summarize"):
+        g.add_node(name, tracing.traced_node(name, getattr(n, name)))
     g.add_node("ask_user", n.ask_user)
-    g.add_node("apply_answers", n.apply_answers)
-    g.add_node("summarize", n.summarize)
     g.add_node("review", n.review)
 
     g.add_edge(START, "load_context")
@@ -93,19 +89,24 @@ def get_status(thread_id: str) -> dict:
 
 def start(thread_id: str, transcript: Transcript, user_id: str | None = None,
           reference_ids: list[str] | None = None) -> dict:
-    get_graph().invoke(
-        {"transcript": transcript.model_dump(mode="json"),
-         "user_id": user_id or "",
-         "reference_ids": reference_ids or []},
-        _config(thread_id))
+    with tracing.meeting_trace(thread_id, "start", hide_text=not user_id):
+        get_graph().invoke(
+            {"transcript": transcript.model_dump(mode="json"),
+             "user_id": user_id or "",
+             "reference_ids": reference_ids or []},
+            _config(thread_id))
     return get_status(thread_id)
 
 
 def _resume(thread_id: str, expected: str, value) -> dict:
-    current = get_status(thread_id)["status"]
-    if current != expected:
-        raise GraphStateError(f"Expected status '{expected}' but it is '{current}'.")
-    get_graph().invoke(Command(resume=value), _config(thread_id))
+    current = get_status(thread_id)
+    if current["status"] != expected:
+        raise GraphStateError(
+            f"Expected status '{expected}' but it is '{current['status']}'.")
+    step = "answers" if expected == "awaiting_clarification" else "review"
+    guest = not current["values"].get("user_id")
+    with tracing.meeting_trace(thread_id, step, hide_text=guest):
+        get_graph().invoke(Command(resume=value), _config(thread_id))
     return get_status(thread_id)
 
 

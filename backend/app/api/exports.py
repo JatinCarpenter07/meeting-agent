@@ -1,3 +1,4 @@
+
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -12,12 +13,13 @@ from app.db.session import get_db
 from app.domain.export_schemas import ExportPreview, ExportRequest, ExportResponse
 from app.services import audit, export_service
 from app.services.integration_service import call_with_refresh
+from app.core.tracing import meeting_trace
 
 router = APIRouter(prefix="/meetings/{meeting_id}/exports", tags=["exports"])
 
 
 def _saved_meeting(db: Session, user: User, meeting_id: uuid.UUID) -> Meeting:
-    meeting = _get_owned(db, user, meeting_id)  # 404 for another user's meeting
+    meeting = _get_owned(db, user, meeting_id)
     if meeting.status != "saved":
         raise HTTPException(409, "Review and save the meeting before exporting.")
     return meeting
@@ -79,9 +81,10 @@ def export_meeting(meeting_id: uuid.UUID, provider_key: str, body: ExportRequest
     if any(a is not None and a not in known for a in body.assignees.values()):
         raise HTTPException(422, "An assignee is not a collaborator of this project.")
 
-    results = export_service.export_tasks(
-        db, user.id, meeting, provider_key, body.container_id, tasks, _members(db, user),
-        assignees, body.assignees, body.re_export)
+    with meeting_trace(meeting.id, "export"):
+        results = export_service.export_tasks(
+            db, user.id, meeting, provider_key, body.container_id, tasks,
+            _members(db, user), assignees, body.assignees, body.re_export)
 
     counts = {s: sum(1 for r in results if r["status"] == s)
               for s in ("created", "skipped", "failed", "unknown", "not_attempted")}

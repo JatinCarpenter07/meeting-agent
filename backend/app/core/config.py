@@ -39,6 +39,10 @@ class Settings(BaseSettings):
     injection_model: str = "meta-llama/llama-prompt-guard-2-86m"
     injection_threshold: float = 0.5
     injection_rules_mode: str = "fallback"  # or "always"
+    langfuse_public_key: str = ""
+    langfuse_secret_key: str = ""
+    langfuse_host: str = "https://cloud.langfuse.com"
+    tracing_capture_text: bool = True  # False = numbers only
 
 
 @lru_cache

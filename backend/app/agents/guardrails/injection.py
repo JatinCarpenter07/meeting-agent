@@ -10,6 +10,7 @@ from rapidfuzz import fuzz
 from app.agents.guardrails.grounding import _norm
 from app.agents.guardrails.pii import mask_pii
 from app.core.config import get_settings
+from app.core.tracing import span
 
 log = logging.getLogger(__name__)
 
@@ -42,9 +43,16 @@ def _model_scorer() -> Callable[[str], float]:
                     timeout=10, max_retries=1)
 
     def score(text: str) -> float:
-        reply = client.chat.completions.create(
-            model=s.injection_model, messages=[{"role": "user", "content": text}])
-        return float(str(reply.choices[0].message.content).strip())
+        with span("injection-model", "generation", model=s.injection_model) as obs:
+            reply = client.chat.completions.create(
+                model=s.injection_model, messages=[{"role": "user", "content": text}])
+            value = float(str(reply.choices[0].message.content).strip())
+            if obs is not None:
+                usage = reply.usage
+                obs.update(input=text, output=value, usage_details=(
+                    {"input": usage.prompt_tokens, "output": usage.completion_tokens}
+                    if usage else None))
+        return value
 
     return score
 
